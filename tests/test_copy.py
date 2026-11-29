@@ -420,12 +420,12 @@ def test_a_write_crosses_neither_way_for_any_composite_shape(
     duplicate_root = duplicate.hash_tree_root()
     assert original_root == duplicate_root
 
-    write(duplicate)  # ty: ignore[call-non-callable]
+    write(duplicate)  # ty: ignore[not-callable]
     assert value.hash_tree_root() == original_root
     assert duplicate.hash_tree_root() != duplicate_root
 
     second = value.copy()
-    write(value)  # ty: ignore[call-non-callable]
+    write(value)  # ty: ignore[not-callable]
     assert second.hash_tree_root() == original_root
 
 
@@ -535,7 +535,7 @@ def test_a_deep_copy_rebuilds_the_sequence_around_the_elements_it_already_holds(
     for original_element, duplicate_element in zip(value.data, duplicate.data, strict=True):
         assert duplicate_element is original_element
 
-    write(duplicate)  # ty: ignore[call-non-callable]
+    write(duplicate)  # ty: ignore[not-callable]
     assert value.hash_tree_root() == before
     assert duplicate.hash_tree_root() != before
 

@@ -353,7 +353,7 @@ class BaseUint(int, SSZType):
     @overload
     def __pow__(self, value: int, mod: int, /) -> Self: ...
     # Narrowing both parent overloads to one subtype is safe, but the strict check refuses it.
-    def __pow__(self, value: int, mod: int | None = None, /) -> Self:  # ty: ignore[invalid-method-override]
+    def __pow__(self, value: int, mod: int | None = None, /) -> Self:  # ty: ignore[incompatible-method-override]
         """Forward exponentiation and three-argument pow."""
         cls = type(self)
         if type(value) is not cls:

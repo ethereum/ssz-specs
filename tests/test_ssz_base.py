@@ -1064,7 +1064,7 @@ class TestSSZMutabilityFlag:
         """Assigning an attribute that is not a field still raises."""
         container = TwoFieldContainer(x=Uint8(1), y=Uint16(2))
         with pytest.raises((AttributeError, ValueError)):
-            container.unknown = 1  # ty: ignore[unresolved-attribute]
+            container.unknown = 1  # ty: ignore[missing-attribute]
 
     def test_container_hashes_by_tree_root(self) -> None:
         """Containers hash by Merkle root, so they work as dict keys."""
