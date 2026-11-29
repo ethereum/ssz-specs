@@ -133,7 +133,7 @@ wheels = [
 
 [[package]]
 name = "eth-ssz-specs"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
@@ -699,7 +699,7 @@ wheels = [
 
 [[package]]
 name = "ssz-testing"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/testing" }
 dependencies = [
     { name = "click" },

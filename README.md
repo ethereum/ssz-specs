@@ -42,7 +42,7 @@ pip install eth-ssz-specs
 ```
 
 ```bash
-TAG=v0.1.0
+TAG=v0.2.0
 curl -sSLO "https://github.com/ethereum/ssz-specs/releases/download/$TAG/ssz-test-vectors-$TAG.tar.gz"
 curl -sSLO "https://github.com/ethereum/ssz-specs/releases/download/$TAG/ssz-test-vectors-$TAG.tar.gz.sha256"
 sha256sum --check "ssz-test-vectors-$TAG.tar.gz.sha256"
