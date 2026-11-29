@@ -278,7 +278,7 @@ def test_every_mutation_reports_a_root_computed_from_cold() -> None:
     assert previous == round_trip_root(state)
 
     for name, mutate in MUTATIONS:
-        mutate(state)  # ty: ignore[call-non-callable]
+        mutate(state)  # ty: ignore[not-callable]
         root = hash_tree_root(state)
         assert root == round_trip_root(state), f"stale root after {name}"
         assert root != previous, f"root did not move for {name}"
@@ -478,7 +478,7 @@ def test_a_union_holding_a_leaf_is_witnessed_through_the_leaf_constant() -> None
 
     shape = Shape(selector=Uint8(1), data=Square(side=Uint64(2)))
     before = shape.hash_tree_root()
-    shape.data.side = Uint64(3)  # ty: ignore[unresolved-attribute]
+    shape.data.side = Uint64(3)  # ty: ignore[missing-attribute]
     assert shape.hash_tree_root() != before
     assert shape.hash_tree_root() == round_trip_root(shape)
 
@@ -518,7 +518,7 @@ class TestParanoidRoots:
         state = a_state()
         assert hash_tree_root(state) == round_trip_root(state)
         for name, mutate in MUTATIONS:
-            mutate(state)  # ty: ignore[call-non-callable]
+            mutate(state)  # ty: ignore[not-callable]
             assert hash_tree_root(state) == round_trip_root(state), f"stale root after {name}"
 
     def test_it_catches_a_root_gone_stale(self, monkeypatch: pytest.MonkeyPatch) -> None:

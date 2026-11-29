@@ -418,7 +418,7 @@ class SSZModel(StrictBaseModel, SSZType, ABC):
             return super().__getattr__(name)
 
     @override
-    def copy(self) -> Self:  # ty: ignore[invalid-method-override]
+    def copy(self) -> Self:  # ty: ignore[incompatible-method-override]
         """
         An independent duplicate of this value, at every depth.
 
@@ -489,11 +489,11 @@ class SSZCollection[T, S: Sequence[Any]](SSZModel, Sequence[T], ABC):
 
         No argument means zero elements, where no argument at all asks for the default.
         """
-        return cls(data=elements)
+        return cls.model_validate({"data": elements})
 
     # The narrower element type violates strict Liskov substitution, so it is suppressed.
     @override
-    def __iter__(self) -> Iterator[T]:  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[T]:  # ty: ignore[incompatible-method-override]
         """
         Iterate over the contents.
 
