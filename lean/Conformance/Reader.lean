@@ -260,16 +260,23 @@ Converting between the two needs the shape the step was taken against.
 Once a step reaches no further shape, a name can no longer be converted.
 
 The remaining steps are passed on as positions for the resolver to refuse.
+
+A basic value has no parts, whatever the step, and a struct field is reached by name only.
 -/
 def readPath (shape : Desc) (steps : List Step) : Except Err (List PathStep) := do
   let mut reached : Option Desc := some shape
   let mut out : List PathStep := []
   for step in steps do
-    let resolved : PathStep ← match step with
-      | .word name => readWord name
-      | .at position =>
+    let resolved : PathStep ← match reached, step with
+      | some .bool, _ | some (.uint _), _ => throw .noParts
+      | _, .word name => readWord name
+      | some (.container ..), .at _ | some (.progressiveContainer ..), .at _ =>
+        throw (.noSuchField 0)
+      | some (.compatibleUnion ..), .at position =>
+        if position < 0 then throw (.noSuchOption 0) else pure (.position position.toNat)
+      | _, .at position =>
         if position < 0 then throw (.noSuchPosition 0) else pure (.position position.toNat)
-      | .named name => match reached.bind fieldNames with
+      | _, .named name => match reached.bind fieldNames with
         | none => if reached.isSome then throw .notAPosition else pure (.position 0)
         | some names => match names.idxOf? name with
           | some ordinal => pure (.position ordinal)
