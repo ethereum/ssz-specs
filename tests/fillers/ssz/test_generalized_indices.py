@@ -1333,3 +1333,81 @@ def test_a_selector_naming_no_option_is_refused(ssz_gindex_test: GindexTestFille
         path=(9,),
         refusal=ValueFault.NO_SUCH_OPTION,
     )
+
+
+def test_a_name_inside_a_basic_value_is_refused(ssz_gindex_test: GindexTestFiller) -> None:
+    """
+    A basic value has no parts, so a name inside one is refused just as a position is.
+
+    Given
+    -----
+    - a struct whose first field is an eight-byte integer.
+    - a path naming that field and then a name inside it.
+
+    When
+    ----
+    - the path is resolved.
+
+    Then
+    ----
+    - the type refuses with NO_PARTS, the fault a position inside it gets.
+    """
+    ssz_gindex_test(
+        case_id="gindex/refused/name_into_packed_data",
+        type_name="GindexPair",
+        ssz_type=GindexPair,
+        path=("a", "x"),
+        refusal=TypeFault.NO_PARTS,
+    )
+
+
+def test_a_position_given_for_a_field_is_refused(ssz_gindex_test: GindexTestFiller) -> None:
+    """
+    A struct field is reached by its name, never by its ordinal.
+
+    Given
+    -----
+    - a struct of two fields, named a and b.
+    - a path naming position 0.
+
+    When
+    ----
+    - the path is resolved.
+
+    Then
+    ----
+    - the type refuses with NO_SUCH_FIELD, rather than answering the node of field a.
+    """
+    ssz_gindex_test(
+        case_id="gindex/refused/position_for_a_field",
+        type_name="GindexPair",
+        ssz_type=GindexPair,
+        path=(0,),
+        refusal=ValueFault.NO_SUCH_FIELD,
+    )
+
+
+def test_a_negative_selector_is_refused(ssz_gindex_test: GindexTestFiller) -> None:
+    """
+    A negative selector names no option, as any other undeclared selector does.
+
+    Given
+    -----
+    - a union declaring selectors 1 and 2.
+    - a path naming selector -1.
+
+    When
+    ----
+    - the path is resolved.
+
+    Then
+    ----
+    - the type refuses with NO_SUCH_OPTION.
+    """
+    ssz_gindex_test(
+        case_id="gindex/refused/negative_selector",
+        type_name="GindexShape",
+        ssz_type=GindexShape,
+        path=(-1,),
+        refusal=ValueFault.NO_SUCH_OPTION,
+    )
