@@ -1,11 +1,11 @@
-import EthLib.Consensus.Ssz
+import EthLib.Serialization.Ssz
 import Lean.Data.Json
 
 /-! Reading the declaration, the value, and the path one conformance vector carries. -/
 
 namespace Conformance
 
-open EthLib.Consensus.Ssz Lean
+open EthLib.Serialization.Ssz Lean
 
 /-- A refusal, printed. -/
 def describe (fault : Err) : String := toString (repr fault)
@@ -253,9 +253,9 @@ private def fieldNames : Desc → Option (List String)
 /--
 The steps a path takes, resolved against the declaration as the walk descends.
 
-A vector names a struct field, and a declaration counts it.
+A vector names a struct field, and the resolver takes that name as a field step.
 
-Converting between the two needs the shape the step was taken against.
+Telling a field name from a position needs the shape the step was taken against.
 
 Once a step reaches no further shape, a name can no longer be converted.
 
@@ -270,17 +270,16 @@ def readPath (shape : Desc) (steps : List Step) : Except Err (List PathStep) := 
     let resolved : PathStep ← match reached, step with
       | some .bool, _ | some (.uint _), _ => throw .noParts
       | _, .word name => readWord name
-      | some (.container ..), .at _ | some (.progressiveContainer ..), .at _ =>
-        throw (.noSuchField 0)
+      | some (.container ..), .at position | some (.progressiveContainer ..), .at position =>
+        throw (.noSuchField (toString position))
       | some (.compatibleUnion ..), .at position =>
         if position < 0 then throw (.noSuchOption 0) else pure (.position position.toNat)
       | _, .at position =>
         if position < 0 then throw (.noSuchPosition 0) else pure (.position position.toNat)
       | _, .named name => match reached.bind fieldNames with
         | none => if reached.isSome then throw .notAPosition else pure (.position 0)
-        | some names => match names.idxOf? name with
-          | some ordinal => pure (.position ordinal)
-          | none => throw (.noSuchField 0)
+        | some names =>
+          if names.contains name then pure (.field name) else throw (.noSuchField name)
     out := out ++ [resolved]
     reached := reached.bind fun current =>
       match current.resolveStep resolved with

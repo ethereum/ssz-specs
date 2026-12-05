@@ -1,9 +1,9 @@
-import EthLib.Consensus.Ssz
+import EthLib.Serialization.Ssz
 import Tests.Hash.Sha256
 
 /-! Regression checks independent of the Python SSZ implementation. -/
 
-open EthLib.Consensus.Ssz Lean
+open EthLib.Serialization.Ssz Lean
 
 private def expect (label : String) (holds : Bool) : IO Unit := do
   -- A failed invariant stops the executable with a useful case name.
@@ -92,23 +92,23 @@ def main : IO Unit := do
   -- The matching one-value payload establishes the positive case for the same declaration.
   expect "valid progressive field" ((hashTreeRoot shape (.seq [.bool true])).isOk)
   -- An empty tree deeper than the cache still has a hashed zero root.
-  expect "depth 65 zero root" ((merkleizeBounded #[] (some (2 ^ 65))).toOption == some #[
+  expect "depth 65 zero root"
+    ((merkleizeBoundedUnchecked #[] (some (2 ^ 65))).toOption.map (·.data) == some #[
     0x30, 0x3c, 0xe3, 0x88, 0x09, 0xba, 0x7a, 0x77, 0xb6, 0x60, 0xad, 0x0b, 0x07, 0x4a, 0xf9, 0xc6,
     0xbc, 0xd5, 0xc0, 0x2b, 0xbf, 0xf2, 0xf3, 0xb0, 0x24, 0x86, 0x33, 0xb0, 0xb8, 0x76, 0xe4, 0x49])
   -- Invariant: every node a tree or a branch takes in is exactly 32 bytes wide.
-  -- Fixture state: a one-leaf tree hashes nothing, so its lone leaf would be the root itself.
-  refusedWith "empty lone leaf" (merkleizeBounded #[#[]] none) "COUNT"
-  refusedWith "31-byte lone leaf" (merkleizeBounded #[Array.replicate 31 0] (some 1)) "COUNT"
-  refusedWith "31-byte progressive leaf" (merkleizeProgressive [Array.replicate 31 0]) "COUNT"
+  -- Fixture state: the width check that proofs and branches run first refuses any other width.
+  refusedWith "empty node" (checkChunks [ByteArray.empty]) "COUNT"
+  refusedWith "31-byte node" (checkChunks [⟨Array.replicate 31 0⟩]) "COUNT"
   -- Mutation: move one byte from the sibling onto the leaf.
   --
   --     leaf 31 bytes ++ sibling 33 bytes = 64 bytes = leaf 32 bytes ++ sibling 32 bytes
   --
   -- Both pairs hash the same message, so the split itself is what gets refused.
   refusedWith "31 and 33 byte branch"
-    (calculateMerkleRoot (Array.replicate 31 0) [Array.replicate 33 0] 2) "COUNT"
+    (calculateMerkleRoot ⟨Array.replicate 31 0⟩ [⟨Array.replicate 33 0⟩] 2) "COUNT"
   refusedWith "31 and 33 byte multiproof"
-    (calculateMultiMerkleRoot [Array.replicate 31 0] [Array.replicate 33 0] [2]) "COUNT"
+    (calculateMultiMerkleRoot [⟨Array.replicate 31 0⟩] [⟨Array.replicate 33 0⟩] [2]) "COUNT"
   -- The honest 32 and 32 split rebuilds its parent.
   expect "32 and 32 byte branch"
     ((calculateMerkleRoot zeroChunk [zeroChunk] 2).toOption == some (combine zeroChunk zeroChunk))
@@ -151,8 +151,8 @@ def main : IO Unit := do
     0x2c, 0x45, 0xf2, 0x5c, 0x50, 0xb5, 0x68, 0xa9, 0x3b, 0xf1, 0xc0, 0x75, 0x42, 0x0b, 0xbb, 0x7c])
   -- Shifting one byte across a child boundary preserves concatenation but violates SSZ.
   -- Mutation: two 32-byte children become 31 and 33, concatenating to the same 64 bytes.
-  let short := Array.replicate 31 (0 : UInt8)
-  let long := Array.replicate 33 (0 : UInt8)
+  let short : Bytes := ⟨Array.replicate 31 0⟩
+  let long : Bytes := ⟨Array.replicate 33 0⟩
   let root := combine zeroChunk zeroChunk
   expect "short proof leaf" ((verifyMerkleProof short [long] 2 root).isOk == false)
   -- The shared-proof verifier must reject the same ambiguous child boundary.
@@ -172,13 +172,13 @@ def main : IO Unit := do
     .vector .bool 2, .progressiveList .bool none, .compatibleUnion [1] [.bool]]
   for shape in shapes do
     -- The empty byte string covers both a refusal and an empty-value encoding.
-    checkCanonical shape #[]
+    checkCanonical shape ByteArray.empty
     -- Every possible first byte includes valid tags, invalid tags, and delimiter positions.
     for first in [0:256] do
-      checkCanonical shape #[UInt8.ofNat first]
+      checkCanonical shape ⟨#[UInt8.ofNat first]⟩
       -- Every possible second byte also tests partial final bytes and trailing-data rejection.
       for second in [0:256] do
-        checkCanonical shape #[UInt8.ofNat first, UInt8.ofNat second]
+        checkCanonical shape ⟨#[UInt8.ofNat first, UInt8.ofNat second]⟩
   -- The byte alias is hex where a one-byte integer of the very same type is decimal digits.
   expect "byte alias document"
     ((jsonOf (.uint 1) .byte (.uint 255)).toOption.map Json.compress == some "\"0xff\"")
@@ -192,7 +192,7 @@ def main : IO Unit := do
   checkDocument .uint64 .opaque (.uint (2 ^ 64 - 1))
   checkDocument .uint256 .opaque (.uint (2 ^ 256 - 1))
   -- Every shape of document the mapping writes has to read back as the value it came from.
-  checkDocument (.byteList 4) .opaque (.bytes #[1, 2, 3])
+  checkDocument (.byteList 4) .opaque (.bytes ⟨#[1, 2, 3]⟩)
   checkDocument (.bitList 9) .opaque (.bits #[true, false, true, true])
   checkDocument (.vector (.uint 1) 2) (.plain [.byte]) (.seq [.uint 1, .uint 2])
   checkDocument (.container ["a", "b"] [.uint16, .bool]) .opaque (.seq [.uint 7, .bool true])
@@ -217,27 +217,27 @@ def main : IO Unit := do
   expect "struct written as hex" ((valueOf pair .opaque (.str "0x01000200")).isOk == false)
   -- Equal offsets encode empty bodies, while a gap before the first body is invalid.
   let lists := Desc.list (.byteList 2) 2
-  checkCanonical lists #[8, 0, 0, 0, 8, 0, 0, 0]
+  checkCanonical lists ⟨#[8, 0, 0, 0, 8, 0, 0, 0]⟩
   -- A first offset of five leaves one unused byte after a four-byte header and must be rejected.
   expect "offset gap" ((deserialize (.container ["items"] [.byteList 2])
-    #[5, 0, 0, 0, 0]).isOk == false)
+    ⟨#[5, 0, 0, 0, 0]⟩).isOk == false)
   -- An input breaking several rules is refused for the first one the specification reads.
   -- The budget comes first, then each fixed field, then the offsets, then each body.
   let flagThenBytes := Desc.container ["flag", "data"] [.bool, .byteList 1]
-  refusedWith "budget before a fixed field" (deserialize flagThenBytes #[2, 0, 0, 0])
+  refusedWith "budget before a fixed field" (deserialize flagThenBytes ⟨#[2, 0, 0, 0]⟩)
     "SCOPE_TOO_SMALL"
-  refusedWith "fixed field before the first offset" (deserialize flagThenBytes #[2, 0, 0, 0, 0])
+  refusedWith "fixed field before the first offset" (deserialize flagThenBytes ⟨#[2, 0, 0, 0, 0]⟩)
     "NOT_A_BIT"
   refusedWith "fixed field before a progressive first offset"
     (deserialize (.progressiveContainer [true, true] ["flag", "data"] [.bool, .byteList 1])
-      #[2, 0, 0, 0, 0]) "NOT_A_BIT"
+      ⟨#[2, 0, 0, 0, 0]⟩) "NOT_A_BIT"
   -- A fixed field declared after a body is still read before that body.
   refusedWith "fixed field before an earlier body"
-    (deserialize (.container ["data", "flag"] [.byteList 1, .bool]) #[5, 0, 0, 0, 2, 9, 9])
+    (deserialize (.container ["data", "flag"] [.byteList 1, .bool]) ⟨#[5, 0, 0, 0, 2, 9, 9]⟩)
     "NOT_A_BIT"
   -- A broken table is still refused ahead of a broken body.
   refusedWith "offsets before a body"
-    (deserialize (.container ["flag", "data"] [.bool, .byteList 1]) #[1, 4, 0, 0, 0, 9, 9])
+    (deserialize (.container ["flag", "data"] [.bool, .byteList 1]) ⟨#[1, 4, 0, 0, 0, 9, 9]⟩)
     "FIRST_OFFSET"
   -- Only the digits the mapping writes are an integer, with no padding or separator.
   refusedWith "integer with a separator" (valueOf .uint64 .opaque (.str "1_000")) "WRONG_TYPE"
@@ -255,18 +255,18 @@ def main : IO Unit := do
   -- A root of the wrong width is answered false, as the specification compares it.
   let wide := combine zeroChunk zeroChunk
   expect "short root, single proof"
-    ((verifyMerkleProof zeroChunk [zeroChunk] 2 #[0]).toOption == some false)
+    ((verifyMerkleProof zeroChunk [zeroChunk] 2 ⟨#[0]⟩).toOption == some false)
   expect "short root, multiproof"
-    ((verifyMerkleMultiproof [zeroChunk] [zeroChunk] [2] #[0]).toOption == some false)
+    ((verifyMerkleMultiproof [zeroChunk] [zeroChunk] [2] ⟨#[0]⟩).toOption == some false)
   expect "full root, single proof"
     ((verifyMerkleProof zeroChunk [zeroChunk] 2 wide).toOption == some true)
   -- The index and the counts are checked before any node width.
-  refusedWith "index before leaf width" (verifyMerkleProof #[0] [zeroChunk] 0 zeroChunk)
+  refusedWith "index before leaf width" (verifyMerkleProof ⟨#[0]⟩ [zeroChunk] 0 zeroChunk)
     "NOT_A_GINDEX"
   refusedWith "branch length before leaf width"
-    (verifyMerkleProof #[0] [zeroChunk, zeroChunk] 2 zeroChunk) "BRANCH_LENGTH"
+    (verifyMerkleProof ⟨#[0]⟩ [zeroChunk, zeroChunk] 2 zeroChunk) "BRANCH_LENGTH"
   refusedWith "proof length before leaf width"
-    (verifyMerkleMultiproof [#[0]] [zeroChunk, zeroChunk] [2] zeroChunk) "PROOF_LENGTH"
+    (verifyMerkleMultiproof [⟨#[0]⟩] [zeroChunk, zeroChunk] [2] zeroChunk) "PROOF_LENGTH"
   -- A union has no default, which is its own refusal and not a mismatch.
   refusedWith "union default" flag.default "NO_DEFAULT"
   -- A declared limit bounds a progressive value's root as it bounds its encoding.
@@ -280,9 +280,9 @@ def main : IO Unit := do
   expect "progressive list within its limit" ((hashTreeRoot capped (.seq [.uint 1])).isOk)
   -- A value the type does not admit has no document either.
   refusedWith "byte vector of the wrong length, document"
-    (jsonOf (.byteVector 4) .opaque (.bytes #[1, 2, 3])) "SCOPE"
+    (jsonOf (.byteVector 4) .opaque (.bytes ⟨#[1, 2, 3]⟩)) "SCOPE"
   refusedWith "byte list over its limit, document"
-    (jsonOf (.byteList 1) .opaque (.bytes #[1, 2, 3])) "LIMIT"
+    (jsonOf (.byteList 1) .opaque (.bytes ⟨#[1, 2, 3]⟩)) "LIMIT"
   refusedWith "vector of the wrong length, document"
     (jsonOf (.vector .bool 3) .opaque (.seq [.bool true])) "SCOPE"
   refusedWith "list over its limit, document"
@@ -295,6 +295,7 @@ def main : IO Unit := do
     "UNION_SELECTOR_RANGE"
   refusedWith "selector past one byte, root" (hashTreeRoot illegal (.union 257 (.bool true)))
     "UNION_SELECTOR_RANGE"
-  refusedWith "reserved selector, decoding" (deserialize (.compatibleUnion [128] [.bool]) #[128, 1])
+  refusedWith "reserved selector, decoding"
+    (deserialize (.compatibleUnion [128] [.bool]) ⟨#[128, 1]⟩)
     "UNION_SELECTOR_RANGE"
   IO.println "Lean regressions passed"
