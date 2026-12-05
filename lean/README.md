@@ -1,6 +1,6 @@
 # Lean
 
-The Lean specification of SSZ, and the proofs about it, live in [EthLib](https://github.com/ethereum/EthLib) as `EthLib.Consensus.Ssz`.
+The Lean specification of SSZ, and the proofs about it, live in [EthLib](https://github.com/ethereum/EthLib) as `EthLib.Serialization.Ssz`.
 Its README says what it covers and what is proved.
 
 This package checks that specification against this repository: the released test vectors, and the Python implementation on generated cases.
