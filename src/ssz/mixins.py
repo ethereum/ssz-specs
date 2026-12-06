@@ -52,15 +52,9 @@ def selector_word(selector: int) -> Chunk:
     """
     The option selector a compatible union mixes in, as one 32-byte word.
 
-    The spec writes one byte, and a hash operand is one chunk, so it is zero-extended:
+    EIP-8016 mixes it in as its uint256 little-endian serialization, like a length:
 
         selector 1  ->  01 00 00 ... 00
-
-    Read literally the byte is the whole operand, giving a 33-byte pre-image.
-
-    No other word mixed in is narrower than a chunk: a count takes 32 bytes, a layout takes one.
-
-    The literal reading roots every union differently.
 
     Raises:
         SSZValueError: A selector that does not fit one byte.
