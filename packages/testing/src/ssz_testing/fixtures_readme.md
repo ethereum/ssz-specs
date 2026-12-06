@@ -457,8 +457,8 @@ Your implementation agrees with this one. Not that either agrees with the specif
 
 Every part of a vector comes from the same implementation: its encoder produced `serialized`, its decoder read the bytes back, and `hash_tree_root` produced `root`, which is recorded rather than checked against anything.
 The round-trip catches a decoder that disagrees with its own encoder, not an encoder and decoder that agree on something the specification does not say — a wrong root is recorded as confidently as a right one.
-One reading of a draft is baked into every root a `CompatibleUnion` reaches, <!-- union roots --> of them here: EIP-8016 writes the selector a `CompatibleUnion` mixes in as a `uint8`, and this suite zero-extends it to a full 32-byte word, as every implementation does and as every other mixed-in word already is.
-Read literally the byte is the whole right-hand operand, which would hash a 33-byte pre-image and root every union differently.
+Every root a `CompatibleUnion` reaches, <!-- union roots --> of them here, mixes its selector in as one 32-byte word, the `uint256` little-endian serialization EIP-8016 specifies.
+An earlier draft of EIP-8016 wrote that selector as a `uint8`; read literally, it would hash a 33-byte pre-image and root every union differently.
 Invalid cases are checked harder within the same limit: the decoder must raise the fault the author named. The author and the decoder are still the same project.
 A proof case is no different: this implementation resolved the path, read the leaf off its own tree, built the branch and then verified it.
 
